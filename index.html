@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101014" />
   <meta name="description" content="NSWERworld — NMIXX Fan Community" />
   <title>NSWERworld | NMIXX Fan Community</title>
-  <link rel="stylesheet" href="styles.css?v=account-20261207-1" />
+  <link rel="stylesheet" href="styles.css?v=community-1" />
 </head>
 <body>
   <div class="site-shell">
@@ -53,11 +53,19 @@
               <button class="filter-chip" data-era="STRANGE MUSE">STRANGE MUSE</button>
             </div></div>
           <div class="filter-row member-filter"><span class="filter-label">成员</span><div class="filter-options" id="member-options"><button class="filter-chip selected" data-member="ALL">全部</button><button class="filter-chip" data-member="LILY">LILY</button><button class="filter-chip" data-member="HAEWON">HAEWON</button><button class="filter-chip" data-member="SULLYOON">SULLYOON</button><button class="filter-chip" data-member="BAE">BAE</button><button class="filter-chip" data-member="JIWOO">JIWOO</button><button class="filter-chip" data-member="KYUJIN">KYUJIN</button><button class="filter-chip" data-member="GROUP">多人 / 团体</button></div></div>
-          <div class="filter-bottom"><span id="photo-count">加载中…</span><span>11个时期 · 支持单人、多人成员筛选与收藏</span></div>
+          <div class="filter-bottom"><span id="photo-count">加载中…</span><button class="filter-chip" id="upload-toggle" type="button" aria-expanded="false" aria-controls="photo-upload-form">上传图片</button></div>
         </div>
+        <form class="filter-panel" id="photo-upload-form" hidden>
+          <label class="account-field"><span>照片</span><input id="upload-file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+          <label class="account-field"><span>时期</span><select id="upload-era" required><option value="">请选择时期</option></select></label>
+          <fieldset><legend>出镜成员（可多选）</legend><div id="upload-members"></div></fieldset>
+          <p>选择你有权分享的图片。发布后所有已登录成员可见，来源显示你的昵称。支持 JPG、PNG、WebP，原图最大 8 MB，每个账号 24 小时最多 10 张。</p>
+          <button class="account-primary-button" type="submit" id="upload-submit">发布照片</button>
+        </form>
+        <p id="upload-feedback" aria-live="polite" role="status"></p>
         <div class="photo-grid" id="photo-grid"></div>
         <div class="pagination" id="photo-pagination"></div>
-        <p class="source-note">本页展示来自 JYP 官方公告及公开媒体页面的 NMIXX 图片，优先通过本站同源图片代理加载并缓存；点击可放大并打开原图或来源页面。收藏记录保存在当前浏览器。单人照片按成员分类；多人照片记录实际成员组合，筛选任一成员时也会显示包含该成员的合照或单元照。</p>
+        <p class="source-note">点照片可放大查看。成员上传的照片显示上传者昵称，支持按时期和出镜成员筛选。</p>
       </section>
 
       <section class="content-page page-view" id="video" aria-label="视频页面">
@@ -170,17 +178,16 @@
         <div class="account-layout">
           <aside class="account-sidebar">
             <div class="account-profile-card">
-              <div class="account-avatar-frame"><img id="account-avatar-preview" src="assets/avatars/avatar-01.svg" alt="个人头像"></div>
+              <div class="account-avatar-frame"><img id="account-avatar-preview" src="assets/avatars/avatar-01.webp" alt="个人头像"></div>
               <p class="account-member-label">NSWERWORLD MEMBER</p>
               <h2 id="account-sidebar-nickname">NSWER</h2>
-              <p class="account-sidebar-username" id="account-sidebar-username">@username</p>
               <p class="account-sidebar-signature" id="account-sidebar-signature">A PLACE FOR EVERY NSWER</p>
               <div class="account-sidebar-divider"></div>
               <p class="account-email-label">REGISTERED EMAIL</p>
               <p class="account-email-value" id="account-sidebar-email">—</p>
               <button class="account-logout-button" id="account-logout" type="button">退出登录 <span>↗</span></button>
             </div>
-            <div class="account-sidebar-note"><span>✦</span><p>你的收藏与个人资料仅对当前账号开放。</p></div>
+            <div class="account-sidebar-note"><span>✦</span><p>上传照片时将展示你的昵称。</p></div>
           </aside>
           <div class="account-main-card">
             <div class="account-tabs" role="tablist" aria-label="个人中心功能">
@@ -208,16 +215,9 @@
             <section class="account-tab-panel" data-account-panel="security" hidden>
               <div class="account-panel-heading"><div><p class="eyebrow">03 / ACCOUNT SECURITY</p><h2>账号安全</h2></div><span class="account-panel-mark">SECURE</span></div>
               <div class="security-summary">
-                <div><span>登录用户名</span><strong id="security-username">—</strong></div>
-                <div><span>绑定邮箱</span><strong id="security-email">—</strong></div>
+                <div><span>登录邮箱</span><strong id="security-email">—</strong></div>
                 <div><span>注册时间</span><strong id="security-created">—</strong></div>
               </div>
-              <form id="username-form" class="account-form security-form">
-                <h3>修改用户名</h3>
-                <p class="account-help-text">用户名须为6–24位，以小写英文字母开头，只能包含小写英文字母和下划线。</p>
-                <label class="account-field"><span>新用户名</span><input id="security-new-username" minlength="6" maxlength="24" pattern="[a-z][a-z_]{5,23}" required autocomplete="off" placeholder="new_username"></label>
-                <div class="account-form-footer"><p class="account-form-message" id="username-message" aria-live="polite"></p><button class="account-primary-button" type="submit">更新用户名 <span>↗</span></button></div>
-              </form>
               <form id="password-form" class="account-form security-form">
                 <h3>修改密码</h3>
                 <p class="account-help-text">8–32位，必须包含大写字母、小写字母、数字、特殊字符中的至少三类。</p>
@@ -251,7 +251,7 @@
       </div>
       <div class="auth-config-warning" id="auth-config-warning" hidden>账号服务尚未连接。请先完成 CloudBase 环境配置，再开放注册与登录。</div>
       <form id="auth-login-form" class="auth-form" data-auth-panel="login">
-        <label class="auth-field"><span>USERNAME</span><input id="login-username" required autocomplete="username" placeholder="输入用户名"></label>
+        <label class="auth-field"><span>登录邮箱</span><input id="login-email" type="email" required autocomplete="username" placeholder="输入注册时使用的邮箱"></label>
         <label class="auth-field"><span>PASSWORD</span><input id="login-password" type="password" required autocomplete="current-password" placeholder="输入密码"></label>
         <button class="auth-forgot-link" type="button" data-auth-view="forgot">忘记密码？</button>
         <p class="auth-message" id="login-message" aria-live="polite"></p>
@@ -259,7 +259,6 @@
       </form>
       <form id="auth-register-form" class="auth-form" data-auth-panel="register" hidden>
         <label class="auth-field"><span>EMAIL ADDRESS</span><input id="register-email" type="email" required autocomplete="email" placeholder="用于接收验证码"></label>
-        <label class="auth-field"><span>USERNAME</span><input id="register-username" minlength="6" maxlength="24" pattern="[a-z][a-z_]{5,23}" required autocomplete="username" placeholder="6–24位小写字母或下划线"></label>
         <label class="auth-field"><span>NICKNAME</span><input id="register-nickname" minlength="2" maxlength="16" required placeholder="设置你的昵称"></label>
         <div class="auth-form-two"><label class="auth-field"><span>PASSWORD</span><input id="register-password" type="password" required autocomplete="new-password" placeholder="至少8位"></label><label class="auth-field"><span>CONFIRM</span><input id="register-confirm" type="password" required autocomplete="new-password" placeholder="再次输入密码"></label></div>
         <button class="auth-code-button" id="register-send-code" type="button">发送邮箱验证码</button>
@@ -285,7 +284,8 @@
   <div class="toast" role="status" aria-live="polite"></div>
   <script src="https://static.cloudbase.net/cloudbase-js-sdk/3.11.2/cloudbase.full.js"></script>
   <script src="cloudbase-config.js?v=auth-20261207-1"></script>
-  <script src="script.js?v=account-20261207-1"></script>
-  <script src="account.js?v=username-fix-1"></script>
+  <script src="script.js?v=community-1"></script>
+  <script src="community-photos.js?v=1"></script>
+  <script src="account.js?v=community-1"></script>
 </body>
 </html>

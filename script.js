@@ -8,6 +8,7 @@ function setPage(name) {
     window.NSWERAccount.openAuth('login', name);
     return;
   }
+  if (name === 'photo') window.NSWERUploads?.refresh();
   links.forEach(link => { const active = link.dataset.page === name; link.classList.toggle('active', active); active ? link.setAttribute('aria-current','page') : link.removeAttribute('aria-current'); });
   pages.forEach(page => page.classList.toggle('active-page', page.id === name));
   window.scrollTo({top:0,behavior:'smooth'});
@@ -21,7 +22,7 @@ const FAVORITES_KEY = 'nswerworld-photo-favorites-v1';
 let savedPhotoIds = new Set();
 let savedVideoIds = new Set();
 try {
-  savedPhotoIds = new Set(JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]').map(Number));
+  savedPhotoIds = new Set(JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]').map(String));
   savedVideoIds = new Set(JSON.parse(localStorage.getItem('nswerworld-video-favorites-v1') || '[]').map(String));
 } catch (error) {
   savedPhotoIds = new Set();
@@ -32,7 +33,14 @@ let selectedMembers = new Set();
 const photoGrid = document.getElementById('photo-grid');
 
 
+let officialPhotos = [];
+let memberPhotos = [];
 let photoAssets = [];
+function combinePhotos() {
+  photoAssets = [...memberPhotos, ...officialPhotos];
+  renderPhotos();
+  document.dispatchEvent(new Event('nswer:photos'));
+}
 
 function updatePhotoCount() {
   const visible = photoGrid.querySelectorAll('.photo-card').length;
@@ -45,7 +53,7 @@ function filteredPhotos() {
     (selectedEra === 'ALL' || photo.era === selectedEra) &&
     (selectedMembers.size === 0 ||
       selectedMembers.has(photo.member) ||
-      (selectedMembers.has('GROUP') && photo.member === 'GROUP'))
+      photo.members?.some(member => selectedMembers.has(member)))
   );
 }
 
@@ -56,6 +64,7 @@ function photoSourceFor(asset) {
 }
 
 function photoMemberLabel(photo) {
+  if (photo.community) return photo.members.join(' / ');
   if (photo.member === 'GROUP') return '多人 / 团体';
   if (photo.member === 'UNASSIGNED') return photo.type === 'single' ? '单人照 · 成员待核对' : '成员待核对';
   return photo.member;
@@ -68,6 +77,7 @@ function photoProxyUrl(source) {
 }
 
 function photoImageCandidates(photo) {
+  if (photo.community) return [photo.localSrc];
   const sources = [photo.localSrc, photo.src, ...(Array.isArray(photo.fallbackSrcs) ? photo.fallbackSrcs : [])].filter(Boolean);
   const candidates = [];
   sources.forEach(source => {
@@ -107,6 +117,15 @@ function attachPhotoImageFallback(img, photo) {
   img.src = candidates[0] || '';
 }
 
+function photoCredit(photo, linkLabel) {
+  if (photo.community) {
+    const credit = document.createElement('span');
+    credit.textContent = '来源：' + photo.author;
+    return credit.outerHTML;
+  }
+  return `<a href="${photoSourceFor(photo)}" target="_blank" rel="noopener noreferrer">${linkLabel} ↗</a>`;
+}
+
 function openPhotoModal(photo) {
   const old = document.getElementById('photo-lightbox');
   if (old) old.remove();
@@ -121,7 +140,7 @@ function openPhotoModal(photo) {
       <img data-photo-modal-image alt="NMIXX ${photo.era} ${photoMemberLabel(photo)}">
       <div class="photo-lightbox-caption">
         <span>${photo.era} · ${photoMemberLabel(photo)}</span>
-        <a href="${photo.localSrc || photo.src}" target="_blank" rel="noopener noreferrer">打开原图 ↗</a> <a href="${photoSourceFor(photo)}" target="_blank" rel="noopener noreferrer">来源 ↗</a>
+        <a href="${photo.localSrc || photo.src}" target="_blank" rel="noopener noreferrer">打开原图 ↗</a> ${photoCredit(photo, '来源')}
       </div>
     </div>`;
   document.body.appendChild(modal);
@@ -149,11 +168,11 @@ function renderPhotos() {
       </button>
       <div class="photo-overlay">
         <span>${photo.era} · ${photoMemberLabel(photo)}</span>
-        <button class="photo-action favorite ${savedPhotoIds.has(photo.id) ? 'saved' : ''}" data-favorite="${photo.id}" aria-label="收藏照片" title="收藏">${savedPhotoIds.has(photo.id) ? '★' : '☆'}</button>
+        <button class="photo-action favorite ${savedPhotoIds.has(String(photo.id)) ? 'saved' : ''}" data-favorite="${photo.id}" aria-label="收藏照片" title="收藏">${savedPhotoIds.has(String(photo.id)) ? '★' : '☆'}</button>
       </div>
       <div class="photo-card-links">
         <a href="${photo.localSrc || photo.src}" target="_blank" rel="noopener noreferrer">打开原图 ↗</a>
-        <a href="${photoSourceFor(photo)}" target="_blank" rel="noopener noreferrer">图片来源 ↗</a>
+        ${photoCredit(photo, '图片来源')}
       </div>
     </article>
   `).join('');
@@ -169,11 +188,11 @@ async function loadPhotoAssets() {
     const response = await fetch('assets/photo/manifest.json', {cache:'no-store'});
     if (!response.ok) throw new Error('manifest not found');
     const data = await response.json();
-    photoAssets = Array.isArray(data) ? data : (data.photos || []);
+    officialPhotos = Array.isArray(data) ? data : (data.photos || []);
   } catch (_) {
-    photoAssets = [];
+    officialPhotos = [];
   }
-  renderPhotos();
+  combinePhotos();
 }
 
 photoGrid.addEventListener('click', event => {
@@ -187,7 +206,7 @@ photoGrid.addEventListener('click', event => {
   if (!button) return;
   event.preventDefault();
   event.stopPropagation();
-  const id = String(Number(button.dataset.favorite));
+  const id = button.dataset.favorite;
   if (window.NSWERAccount?.isAuthenticated()) {
     window.NSWERAccount.toggleFavorite('photo', id);
     return;
@@ -383,11 +402,12 @@ document.getElementById('video-grid').addEventListener('click', event => {
 
 window.NSWERMedia = {
   getPhotos: () => photoAssets,
+  setMemberPhotos(items) { memberPhotos = items; combinePhotos(); },
   getVideos: () => videoItems,
-  isFavorite: (type, id) => type === 'photo' ? savedPhotoIds.has(Number(id)) : savedVideoIds.has(String(id)),
+  isFavorite: (type, id) => type === 'photo' ? savedPhotoIds.has(String(id)) : savedVideoIds.has(String(id)),
   setFavorite: (type, id, saved) => {
     if (type === 'photo') {
-      const value = Number(id);
+      const value = String(id);
       if (saved) savedPhotoIds.add(value); else savedPhotoIds.delete(value);
       try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...savedPhotoIds])); } catch (_) {}
       renderPhotos();

@@ -4,7 +4,7 @@
   const CONFIG = window.NSWER_CLOUDBASE_CONFIG || {};
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const AVATARS = Array.from({ length: 8 }, (_, i) => `avatar-${String(i + 1).padStart(2, '0')}`);
+  const AVATARS = Array.from({ length: 6 }, (_, i) => `avatar-${String(i + 1).padStart(2, '0')}`);
   const PHOTO_FAVORITES_KEY = 'nswerworld-photo-favorites-v1';
   const VIDEO_FAVORITES_KEY = 'nswerworld-video-favorites-v1';
 
@@ -69,30 +69,23 @@
     return groups.filter(Boolean).length >= 3;
   }
 
-  function usernameIsValid(username) {
-    return /^[a-z][a-z_]{5,23}$/.test(username);
-  }
-
   function nicknameIsValid(nickname) {
     const clean = nickname.trim();
     return clean.length >= 2 && clean.length <= 16 && !/[\u0000-\u001f]/.test(clean);
   }
 
-  function currentUsername(user = currentUser) {
-    return user?.user_metadata?.username || user?.username || 'NSWER';
-  }
-
   function avatarUrl(key = 'avatar-01') {
-    return `assets/avatars/${AVATARS.includes(key) ? key : 'avatar-01'}.svg`;
+    return `assets/avatars/${AVATARS.includes(key) ? key : 'avatar-01'}.webp`;
   }
 
   function setAuthenticatedUi() {
     const button = $('[data-action="personal"]');
     if (button) {
       button.classList.toggle('is-authenticated', Boolean(currentUser));
-      button.title = currentUser ? `个人中心 · ${currentUsername()}` : '个人中心';
+      button.title = currentUser && profile?.nickname ? `个人中心 · ${profile.nickname}` : '个人中心';
       button.setAttribute('aria-label', button.title);
     }
+    window.NSWERUploads.setSession(currentUser && currentSession ? currentUser.id : null, app, db);
     const info = $('[data-action="information"]');
     if (info) info.classList.toggle('has-notifications', Boolean(notificationRows.length));
   }
@@ -145,7 +138,7 @@
     document.body.classList.add('auth-open');
     showAuthView(view);
     if (!isConfigured() && configWarning) configWarning.hidden = false;
-    const focusTarget = view === 'register' ? $('#register-email') : $('#login-username');
+    const focusTarget = view === 'register' ? $('#register-email') : $('#login-email');
     setTimeout(() => focusTarget?.focus(), 80);
   }
 
@@ -189,9 +182,7 @@
   }
 
   function fallbackNickname() {
-    const baseName = currentUsername().replace(/[^A-Za-z0-9_]/g, '').slice(0, 10) || 'NSWER';
-    const suffix = String(currentUser?.id || '0000').slice(-4).replace(/[^A-Za-z0-9]/g, '') || '0000';
-    return `${baseName}_${suffix}`.slice(0, 16);
+    return `NSWER_${String(currentUser?.id || "").replace(/[^a-z0-9]/gi, "").slice(-10)}`;
   }
 
   async function ensureProfile() {
@@ -316,12 +307,10 @@
     const avatar = $('#account-avatar-preview');
     if (avatar) avatar.src = avatarUrl(selectedAvatar);
     $('#account-sidebar-nickname') && ($('#account-sidebar-nickname').textContent = nickname);
-    $('#account-sidebar-username') && ($('#account-sidebar-username').textContent = `@${currentUsername()}`);
     $('#account-sidebar-signature') && ($('#account-sidebar-signature').textContent = signature || 'A PLACE FOR EVERY NSWER');
     $('#account-sidebar-email') && ($('#account-sidebar-email').textContent = currentUser.email || '—');
     $('#profile-nickname') && ($('#profile-nickname').value = nickname);
     $('#profile-signature') && ($('#profile-signature').value = signature);
-    $('#security-username') && ($('#security-username').textContent = currentUsername());
     $('#security-email') && ($('#security-email').textContent = currentUser.email || '—');
     $('#security-created') && ($('#security-created').textContent = currentUser.created_at ? new Date(currentUser.created_at).toLocaleDateString() : '—');
     renderAvatarLibrary();
@@ -422,14 +411,13 @@
     event.preventDefault();
     setMessage('login-message', '');
     if (!requireConfigured()) return;
-    const username = $('#login-username').value.trim();
+    const email = $('#login-email').value.trim().toLowerCase();
     const password = $('#login-password').value;
-    if (!usernameIsValid(username)) return setMessage('login-message', '用户名须为6–24位，以小写英文字母开头，只能包含小写英文字母和下划线。', 'error');
     const button = $('#auth-login-form .auth-submit');
     button.disabled = true;
     button.classList.add('loading');
     try {
-      const { data, error } = await auth.signInWithPassword({ username, password });
+      const { data, error } = await auth.signInWithPassword({ email, password });
       if (error) throw error;
       await afterSignIn(data?.user, data?.session, '登录成功，欢迎回来。');
     } catch (error) {
@@ -444,12 +432,11 @@
     setMessage('register-message', '');
     if (!requireConfigured()) return;
     const email = $('#register-email').value.trim().toLowerCase();
-    const username = $('#register-username').value.trim();
     const nickname = $('#register-nickname').value.trim();
     const password = $('#register-password').value;
     const confirm = $('#register-confirm').value;
+    if (!$('#register-email').reportValidity()) return;
     if (!email) return setMessage('register-message', '请填写有效邮箱。', 'error');
-    if (!usernameIsValid(username)) return setMessage('register-message', '用户名须为6–24位，以小写英文字母开头，只能包含小写英文字母和下划线。', 'error');
     if (!nicknameIsValid(nickname)) return setMessage('register-message', '昵称长度须为2–16个字符。', 'error');
     if (!passwordIsValid(password)) return setMessage('register-message', '密码须为8–32位，并包含四类字符中的至少三类。', 'error');
     if (password !== confirm) return setMessage('register-message', '两次输入的密码不一致。', 'error');
@@ -457,7 +444,7 @@
     button.disabled = true;
     button.textContent = '正在发送…';
     try {
-      const { data, error } = await auth.signUp({ email, password, username });
+      const { data, error } = await auth.signUp({ email, password });
       if (error) throw error;
       if (typeof data?.verifyOtp !== 'function') throw new Error('CloudBase 未返回验证码校验流程，请检查身份认证配置。');
       pendingSignupVerify = data.verifyOtp;
@@ -486,7 +473,7 @@
       const { data, error } = await pendingSignupVerify({ token: code });
       if (error) throw error;
       const user = data?.user || data?.session?.user;
-      if (!user) throw new Error('验证完成，但未取得用户会话。请尝试使用用户名登录。');
+      if (!user) throw new Error('验证完成，但未取得用户会话。请尝试使用注册邮箱登录。');
       currentUser = user;
       currentSession = data?.session || null;
       const nickname = $('#register-nickname').value.trim();
@@ -579,8 +566,8 @@
   function friendlyAuthError(error) {
     const code = error?.code || error?.error || '';
     const message = String(error?.message || error?.error_description || '未知错误');
-    if (/already.*registered|already.*exists|email.*registered|user_already_exists|failed_precondition/i.test(`${code} ${message}`)) return '该邮箱或用户名已被使用，请检查后重试。';
-    if (/invalid.*password|password.*invalid/i.test(`${code} ${message}`)) return '用户名或密码不正确。';
+    if (/already.*registered|already.*exists|email.*registered|user_already_exists|failed_precondition/i.test(`${code} ${message}`)) return '该邮箱已被使用，请检查后重试。';
+    if (/invalid.*password|password.*invalid/i.test(`${code} ${message}`)) return '邮箱或密码不正确。';
     if (/weak.*password|password.*weak|password_too_weak/i.test(`${code} ${message}`)) return 'CloudBase 判定密码强度不足；请使用8–32位，并尝试同时包含大小写字母、数字和特殊字符。';
     if (/rate|exhausted|too many|频率/i.test(message)) return '操作过于频繁，请稍后再试。';
     if (/invalid.*otp|otp.*invalid|token.*expired|验证码/i.test(`${code} ${message}`)) return '验证码错误或已过期，请重新获取。';
@@ -613,32 +600,6 @@
     } catch (error) {
       const duplicate = /duplicate|unique|profiles_nickname/i.test(error.message || '');
       setMessage('profile-message', duplicate ? '这个昵称已经被其他用户使用，请换一个。' : '保存失败，请确认 CloudBase 数据表和权限已配置。', 'error');
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async function saveUsername(event) {
-    event.preventDefault();
-    setMessage('username-message', '');
-    if (!currentUser || !auth) return;
-    const username = $('#security-new-username').value.trim();
-    if (!usernameIsValid(username)) return setMessage('username-message', '用户名须为6–24位，以小写英文字母开头，只能包含小写英文字母和下划线。', 'error');
-    if (username === currentUsername()) return setMessage('username-message', '新用户名与当前用户名相同。', 'error');
-    const button = $('#username-form .account-primary-button');
-    button.disabled = true;
-    try {
-      const { error } = await auth.updateUser({ username });
-      if (error) throw error;
-      const refreshed = await auth.refreshUser();
-      if (refreshed?.error) throw refreshed.error;
-      currentUser = refreshed?.data?.user || currentUser;
-      renderPersonal();
-      await createNotification('登录用户名已更新', '你的登录用户名已经修改。', 'security');
-      setMessage('username-message', '用户名修改成功。', 'success');
-      toast('用户名已更新');
-    } catch (error) {
-      setMessage('username-message', friendlyAuthError(error), 'error');
     } finally {
       button.disabled = false;
     }
@@ -738,7 +699,6 @@
     $('#forgot-send-code')?.addEventListener('click', sendResetCode);
     $('#auth-forgot-form')?.addEventListener('submit', handleForgotPassword);
     $('#profile-form')?.addEventListener('submit', saveProfile);
-    $('#username-form')?.addEventListener('submit', saveUsername);
     $('#password-form')?.addEventListener('submit', savePassword);
     $('#account-logout')?.addEventListener('click', logout);
     $('#clear-notifications')?.addEventListener('click', clearNotifications);
@@ -761,6 +721,7 @@
   }
 
   async function boot() {
+    document.addEventListener('nswer:photos', () => { if (currentUser && favoriteKind === 'photo') renderFavoritePanel(); });
     bindEvents();
     renderAvatarLibrary();
     if (!initCloudBase()) {

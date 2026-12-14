@@ -699,3 +699,20 @@ body.auth-open { overflow:hidden; }
   .auth-card { padding:30px 20px 22px; }
   .auth-brand h2 { font-size:29px; }
 }
+
+#game-download {
+  padding:clamp(16px,3vw,40px);
+  background:linear-gradient(180deg,rgba(12,15,26,.45),rgba(12,15,26,.72)), url('assets/game/jypnation-download.webp') center/cover no-repeat;
+}
+#game-download .game-platform-card, #game-download .game-version-note {background:rgba(12,15,26,.79)}
+#game-download .game-section-heading>p {color:#f4f2f1}
+#photo-upload-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#photo-upload-form[hidden], #upload-feedback:empty {display:none}
+#photo-upload-form fieldset {grid-column:1/-1;border:0;margin:0;padding:0}
+#photo-upload-form legend, #photo-upload-form p, #upload-feedback {font-size:13px;line-height:1.6}
+#photo-upload-form select {width:100%;padding:10px;color:white;background:#24222c;border:1px solid #726c79}
+#upload-members {display:flex;flex-wrap:wrap;gap:8px 14px}
+#upload-members label {display:inline-flex;align-items:center;gap:5px;font-size:13px}
+#upload-submit {justify-self:end;align-self:end}
+.filter-bottom {align-items:center}
+@media(max-width:650px){#photo-upload-form{grid-template-columns:minmax(0,1fr)}#upload-submit{justify-self:start}}
