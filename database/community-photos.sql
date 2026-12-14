@@ -24,7 +24,7 @@ BEGIN
   THEN RETURN false; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('nswer-photo:'||actor,0));
   RETURN NOT EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id='nswer-member-photos'
-    AND o.owner_id=actor AND o.created_at>now()-interval '24 hours' OFFSET 9);
+    AND o.owner_id=actor AND o.created_at>now()-interval '24 hours' OFFSET 99);
 END;
 $$;
 REVOKE ALL ON FUNCTION nswer_internal.may_publish_photo(text) FROM PUBLIC;
